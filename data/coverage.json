@@ -1,0 +1,11 @@
+{
+  "start": "2018-02-14",
+  "end": "2026-12-01",
+  "station": "BAS",
+  "daily_rows": 3213,
+  "selected_dates": 801,
+  "weeks": 460,
+  "missing_temperature_days": 0,
+  "missing_precipitation_days": 0,
+  "daily_values_sha256": "119c21a86ea9e92594452e40896a0e37661b2f7d5a6fd312ef0af0de737dbc64"
+}

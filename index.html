@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f5ee">
+<title>Basel Weather Ledger</title>
+<style>
+:root{color-scheme:light;--paper:#f6f5ee;--ink:#172a2a;--sub:#435854;--rule:#b6c1b6;--warm:#aa451d;--rain:#176f72}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Helvetica Neue",Arial,sans-serif}
+main,footer{max-width:1120px;margin:auto;padding-inline:clamp(16px,5vw,64px)}
+header{padding-top:clamp(23px,6vw,62px)}.station{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:11px;border-bottom:2px solid var(--ink);color:var(--sub);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.045em}
+h1,h2,p{margin:0}h1{font:500 clamp(43px,8.5vw,98px)/.99 Georgia,"Times New Roman",serif;letter-spacing:-.06em;margin:28px 0 15px}
+header>p{font-size:clamp(16px,2.1vw,22px);max-width:730px;color:var(--sub)}h2{font:500 clamp(25px,4vw,36px)/1.08 Georgia,"Times New Roman",serif;letter-spacing:-.04em}
+form{margin-top:32px;padding:12px 0;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;border-block:1px solid var(--rule)}
+label{display:flex;align-items:center;gap:9px;color:var(--sub);font-size:14px}button,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid #87978b;border-radius:4px;padding:7px 10px}
+button{cursor:pointer}button:disabled,select:disabled{opacity:.55;cursor:default}button:hover:enabled,select:hover:enabled{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--rain);outline-offset:3px}a{color:inherit;text-underline-offset:.2em}
+section{padding:27px 0 6px}.chart-head,.ledger-head,.paging{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.chart-head p,.ledger-head p,.paging,footer{color:var(--sub);font-size:14px}
+figure{margin:16px 0 0;border-top:1px solid var(--rule);padding:13px 0 0}.plot-label{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.plot-label b{font-size:15px}.plot-label span{font-size:13px;color:var(--sub)}
+svg{display:block;width:100%;height:auto;overflow:visible}.chart{max-height:160px}.chart text{font:12px ui-monospace,Menlo,Consolas,monospace;fill:var(--sub)}
+.chart .grid{stroke:#d2d8ca;stroke-width:1}.chart .zero{stroke:#9cab9e;stroke-width:1}.temperature{fill:var(--warm)}.rainfall{stroke:var(--rain);stroke-width:2}
+.table-wrap{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #d5dacd;padding:8px 7px;white-space:nowrap}th{font-size:13px;font-weight:600;color:var(--sub);border-top:1px solid var(--rule);background:#edeee5}td{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+td:first-child,th:first-child,td:last-child,th:last-child{text-align:left}td:last-child{font-family:inherit;color:var(--sub)}.paging{margin-top:12px}.paging div{display:flex;gap:5px}
+details{margin-top:26px;padding:14px 0;border-block:1px solid var(--rule);font-size:14px;color:var(--sub)}summary{cursor:pointer;font-weight:600;color:var(--ink)}details p{max-width:810px;margin:9px 0}
+footer{padding-block:20px 36px}footer p{max-width:820px}#status{padding-block:14px}.empty{color:var(--sub);font-size:14px;padding-block:12px}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:600px){.station{font-size:10px}form{gap:7px 12px}label,button,select{font-size:13px}h1{margin-top:22px}th,td{font-size:12px;padding:7px 4px}.table-wrap{margin-inline:0}.chart{max-height:180px}.chart-head p{width:100%}.paging{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="station"><span>MeteoSwiss station BAS · 316 m</span><span id="coverage">Basel-Binningen</span></div>
+<h1>Basel Weather Ledger</h1>
+<p>The warmest and wettest days of each week at Basel-Binningen, Switzerland.</p>
+</header>
+<form aria-label="Filter observations" onsubmit="return false">
+<label for="year">Year <select id="year" disabled><option value="all">All years</option></select></label>
+<label for="metric">Show <select id="metric" disabled><option value="all">Both weekly extremes</option><option value="heat">Temperature peaks</option><option value="rain">Precipitation peaks</option></select></label>
+</form>
+<p id="status" role="status">Loading observations…</p>
+<div id="results" hidden>
+<section aria-labelledby="chart-heading">
+<div class="chart-head"><h2 id="chart-heading">Weekly extremes</h2><p id="count" aria-live="polite"></p></div>
+<div id="charts"></div>
+</section>
+<section aria-labelledby="ledger-heading">
+<div class="ledger-head"><h2 id="ledger-heading">Observation ledger</h2><button id="download" type="button">Download CSV</button></div>
+<div class="table-wrap">
+<table><caption class="sr">Values measured on the selected dates, newest first. “Selected for” identifies which metric was a weekly peak.</caption>
+<thead><tr><th scope="col">Date</th><th scope="col">Max. °C</th><th scope="col">Precip. mm</th><th scope="col">Selected for</th></tr></thead><tbody id="rows"></tbody>
+</table>
+</div>
+<div class="paging"><span id="range" aria-live="polite"></span><div><button type="button" id="prev" aria-label="Previous observations">Previous</button><button type="button" id="next" aria-label="Next observations">Next</button></div></div>
+</section>
+<details><summary>How the observations were selected</summary>
+<p>For each Monday–Sunday week, the ledger selects the highest recorded daily maximum air temperature and the largest positive daily precipitation total. A fully dry week has no precipitation peak. A date selected for both appears once. The first and last weeks can be partial.</p>
+<p>The charts show only the selected peaks. The table includes both measured values on those dates. A dash means the source value is missing. A gap in the precipitation chart can also mean no positive total was observed. Adding these precipitation peaks would not give total precipitation for a year.</p>
+<p>Source: MeteoSwiss. Daily precipitation is measured from 06:00 UTC on the station date to 06:00 UTC the following day. It includes the water equivalent of snow where applicable. <a href="https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations">Station data documentation</a> · <a href="https://github.com/AdmireSwe/basel-weather-ledger#readme">Rebuild the archive</a></p>
+</details></div>
+</main>
+<footer><p>Source: MeteoSwiss · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p><p>Built in December 2026. Dates in the archive identify the days measured at the station.</p></footer>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const years = byId('year'), metrics = byId('metric');
+const NS = 'http://www.w3.org/2000/svg';
+const number = new Intl.NumberFormat('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+let archive = [], filtered = [], page = 0;
+const pageSize = 12;
+const selectedFor = row => row.selected.map(s => s === 'heat' ? 'Temperature' : 'Precipitation').join(' + ');
+function elem(name,text) { const el=document.createElement(name); if(text!==undefined) el.textContent=text; return el; }
+function sv(name,attrs,text) { const el=document.createElementNS(NS,name); for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v)); if(text!==undefined) el.textContent=text; return el; }
+function renderLedger() {
+  const start = page * pageSize;
+  const rows = filtered.slice(start,start+pageSize).map(record=>{
+    const row=elem('tr');
+    [record.date,record.tmax_c===null?'—':number.format(record.tmax_c),record.rain_mm===null?'—':number.format(record.rain_mm),selectedFor(record)].forEach(value=>row.append(elem('td',value)));
+    return row;
+  });
+  byId('rows').replaceChildren(...rows);
+  byId('range').textContent=filtered.length ? (start+1)+'–'+(start+rows.length)+' of '+filtered.length+' dates' : 'No dates match this selection.';
+  byId('prev').disabled=!page; byId('next').disabled=start+rows.length>=filtered.length;
+  byId('download').disabled=!filtered.length;
+}
+function drawPlot(kind,limits) {
+  const isRain=kind==='rain', key=isRain?'rain_mm':'tmax_c', units=isRain?'mm':'°C';
+  const records=filtered.filter(r=>r.selected.includes(kind)&&Number.isFinite(r[key])).reverse();
+  const figure=elem('figure'), title=elem('figcaption'); title.className='plot-label';
+  title.append(elem('b', isRain?'Wettest day of the week':'Warmest day of the week'),elem('span',isRain?'Daily precipitation (mm)':'Daily maximum at 2 m (°C)'));
+  figure.append(title);
+  if(!records.length){const none=elem('p','No measured peak in this selection.');none.className='empty';figure.append(none);return figure;}
+  const width=Math.max(280,Math.min(1050,Math.round(byId('charts').getBoundingClientRect().width)||850));
+  const height=128,left=44,right=width-13,top=13,bottom=100;
+  const vals=records.map(r=>r[key]), rawMin=Math.min(0,...vals), rawMax=Math.max(0,...vals);
+  const step=Math.max(1,Math.ceil((rawMax-rawMin)/25)*5);
+  const low=Math.floor(rawMin/step)*step, high=Math.max(low+step,Math.ceil(rawMax/step)*step);
+  const y=v=>bottom-(v-low)/(high-low)*(bottom-top);
+  const toTime=s=>Date.parse(s+'T00:00:00Z');
+  const start=toTime(limits[0]),end=Math.max(start+86400000,toTime(limits[1]));
+  const x=s=>left+(toTime(s)-start)/(end-start)*(right-left);
+  const chart=sv('svg',{class:'chart',viewBox:'0 0 '+width+' '+height,role:'img','aria-label':title.textContent+'. '+records.length+' peak dates, '+limits.join(' to ')+'. Exact values appear in the ledger.'});
+  for(let v=low;v<=high;v+=step){const level=y(v);chart.append(sv('line',{x1:left,x2:right,y1:level,y2:level,class:v===0?'zero':'grid'}),sv('text',{x:left-6,y:level+4,'text-anchor':'end'},v));}
+  for(const record of records){const xpos=x(record.date),value=record[key];const mark=isRain?sv('line',{x1:xpos,x2:xpos,y1:y(0),y2:y(value),class:'rainfall'}):sv('circle',{cx:xpos,cy:y(value),r:records.length>150?1.7:2.7,class:'temperature'});mark.append(sv('title',{},record.date+' · '+number.format(value)+' '+units));chart.append(mark);}
+  chart.append(sv('text',{x:left,y:121},limits[0]),sv('text',{x:right,y:121,'text-anchor':'end'},limits[1]));
+  figure.append(chart);return figure;
+}
+function redrawPlots() {
+  const selectedYear=years.value, dataInYear=archive.filter(r=>selectedYear==='all'||r.date.startsWith(selectedYear));
+  const limits=dataInYear.length ? [dataInYear[0].date,dataInYear.at(-1).date]:['2000-01-01','2000-01-02'];
+  const kinds=metrics.value==='all'?['heat','rain']:[metrics.value];
+  byId('charts').replaceChildren(...kinds.map(k=>drawPlot(k,limits)));
+}
+function update() {
+  filtered=archive.filter(r=>(years.value==='all'||r.date.startsWith(years.value))&&(metrics.value==='all'||r.selected.includes(metrics.value))).reverse();
+  page=0;byId('count').textContent=filtered.length+' selected '+(filtered.length===1?'date':'dates')+' · '+(years.value==='all'?'all years':years.value);
+  redrawPlots();renderLedger();
+}
+byId('prev').addEventListener('click',()=>{if(page>0)page--;renderLedger()});
+byId('next').addEventListener('click',()=>{if((page+1)*pageSize<filtered.length)page++;renderLedger()});
+years.addEventListener('change',update);metrics.addEventListener('change',update);
+byId('download').addEventListener('click',()=>{
+  const header='date,daily_max_air_temperature_c,precipitation_mm,selected_for,source';
+  const csv=[header,...filtered.map(r=>[r.date,r.tmax_c??'',r.rain_mm??'',r.selected.join('+'),'Source: MeteoSwiss'].join(','))].join('\r\n')+'\r\n';
+  const href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a=elem('a');a.href=href;a.download='basel-weather-'+years.value+'-'+metrics.value+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+});
+let queued;
+window.addEventListener('resize',()=>{clearTimeout(queued);queued=setTimeout(()=>{if(archive.length)redrawPlots()},120)});
+async function load() {
+  const res=await fetch('./data/archive.json');if(!res.ok)throw Error('archive');
+  archive=await res.json(); if(!Array.isArray(archive)||!archive.length)throw Error('empty');
+  const available=[...new Set(archive.map(r=>r.date.slice(0,4)))].sort().reverse();
+  for(const year of available)years.add(new Option(year,year));years.value=available[0];
+  years.disabled=false;metrics.disabled=false;byId('status').hidden=true;byId('results').hidden=false;update();
+  try{const source=await fetch('./data/coverage.json');if(source.ok){const c=await source.json();if(c.start&&c.end)byId('coverage').textContent=c.start+' – '+c.end;}}catch{}
+}
+load().catch(()=>{byId('status').textContent='The observation archive could not load. Reload the page, or serve this folder from a local HTTP server.';});
+</script>
+</body></html>
